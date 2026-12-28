@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { apiClient, unwrap } from '../../api'
+import { ApiRequestError, apiClient, unwrap } from '../../api'
 import type {
   AuthStatus,
   CreateUserRequest,
@@ -48,8 +48,11 @@ export function useAuthStatus() {
   return useQuery(authStatusQueryOptions())
 }
 
-export function useCurrentUser() {
-  return useQuery(currentUserQueryOptions())
+export function useCurrentUser(enabled = true) {
+  return useQuery({
+    ...currentUserQueryOptions(),
+    enabled,
+  })
 }
 
 export function useLoginMutation() {
@@ -78,6 +81,11 @@ export function useSetupAdminMutation() {
         needs_setup: false,
       })
     },
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: authKeys.status() })
+      }
+    },
   })
 }
 
@@ -93,6 +101,7 @@ export function useLogoutMutation() {
       queryClient.removeQueries({
         predicate: (query) => query.queryKey[0] !== authKeys.all[0],
       })
+      void queryClient.invalidateQueries({ queryKey: authKeys.status() })
     },
   })
 }
