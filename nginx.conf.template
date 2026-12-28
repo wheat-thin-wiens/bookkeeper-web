@@ -27,6 +27,16 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # Serve .mjs assets (e.g. pdf.js worker) as JavaScript; nginx:1.27-alpine's
+    # mime.types omits .mjs and falls back to application/octet-stream, which
+    # browsers refuse to load as an ES module / module worker.
+    location ~* ^/assets/.*\.mjs$ {
+        types { }
+        default_type text/javascript;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
     # Cache hashed Vite assets aggressively
     location /assets/ {
         expires 1y;
