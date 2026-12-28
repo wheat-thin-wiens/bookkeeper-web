@@ -1,11 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import {
+  API_BASE_URL,
   ApiRequestError,
   getApiErrorMessage,
   getBookCoverUrl,
   getBookFileUrl,
+  resolveApiBaseUrl,
   unwrap,
 } from './index'
+
+describe('resolveApiBaseUrl', () => {
+  it('defaults to /api/v1 when unset or empty', () => {
+    expect(resolveApiBaseUrl(undefined)).toBe('/api/v1')
+    expect(resolveApiBaseUrl('')).toBe('/api/v1')
+    expect(resolveApiBaseUrl('   ')).toBe('/api/v1')
+    expect(resolveApiBaseUrl('/')).toBe('/api/v1')
+    expect(API_BASE_URL).toBe('/api/v1')
+  })
+
+  it('strips trailing slashes from custom base URLs', () => {
+    expect(resolveApiBaseUrl('/api/v1/')).toBe('/api/v1')
+    expect(resolveApiBaseUrl('https://books.example.com/api/v1///')).toBe(
+      'https://books.example.com/api/v1',
+    )
+  })
+})
 
 describe('book asset URL helpers', () => {
   it('builds book cover URLs', () => {

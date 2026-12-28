@@ -1,9 +1,19 @@
 import createClient from 'openapi-fetch'
 import type { ApiError, paths } from '../types'
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-).replace(/\/+$/, '')
+export const DEFAULT_API_BASE_URL = '/api/v1'
+
+export function resolveApiBaseUrl(raw?: string): string {
+  const trimmed = raw?.trim()
+  if (!trimmed) {
+    return DEFAULT_API_BASE_URL
+  }
+  return trimmed.replace(/\/+$/, '') || DEFAULT_API_BASE_URL
+}
+
+export const API_BASE_URL = resolveApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL,
+)
 
 export const apiClient = createClient<paths>({
   baseUrl: API_BASE_URL,
