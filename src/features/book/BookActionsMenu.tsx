@@ -9,11 +9,11 @@ interface BookActionsMenuProps {
   isClearingHighlights?: boolean
   canDeleteBook?: boolean
   isDeletingBook?: boolean
+  onMarkAsRead: () => void
+  onMarkAsUnread: () => void
   onEditMetadata: () => void
   onSuggestMetadata: () => void
   onPickCoverPage: () => void
-  onMarkAsRead: () => void
-  onMarkAsUnread: () => void
   onClearAllHighlights: () => void
   onDeleteBook: () => void
 }
@@ -26,11 +26,11 @@ export function BookActionsMenu({
   isClearingHighlights = false,
   canDeleteBook = false,
   isDeletingBook = false,
+  onMarkAsRead,
+  onMarkAsUnread,
   onEditMetadata,
   onSuggestMetadata,
   onPickCoverPage,
-  onMarkAsRead,
-  onMarkAsUnread,
   onClearAllHighlights,
   onDeleteBook,
 }: BookActionsMenuProps) {
@@ -93,6 +93,59 @@ export function BookActionsMenu({
           role="menu"
           className="absolute right-0 z-20 mt-2 w-56 origin-top-right rounded-lg border border-stone-200 bg-white py-1 shadow-lg dark:border-stone-800 dark:bg-stone-900"
         >
+          <button
+            type="button"
+            role="menuitem"
+            disabled={isRead || isUpdatingStatus}
+            onClick={() => {
+              setOpen(false)
+              onMarkAsRead()
+            }}
+            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-45 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-white"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 text-stone-400"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            Mark as read
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            disabled={isUnread || isUpdatingStatus}
+            onClick={() => {
+              setOpen(false)
+              onMarkAsUnread()
+            }}
+            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-45 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-white"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 text-stone-400"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            Mark as unread
+          </button>
+
           <button
             type="button"
             role="menuitem"
@@ -175,59 +228,6 @@ export function BookActionsMenu({
           )}
 
           <div className="my-1 border-t border-stone-200 dark:border-stone-800" />
-
-          <button
-            type="button"
-            role="menuitem"
-            disabled={isRead || isUpdatingStatus}
-            onClick={() => {
-              setOpen(false)
-              onMarkAsRead()
-            }}
-            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-45 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-white"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4 text-stone-400"
-              aria-hidden="true"
-            >
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-            Mark as read
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            disabled={isUnread || isUpdatingStatus}
-            onClick={() => {
-              setOpen(false)
-              onMarkAsUnread()
-            }}
-            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-45 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-white"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4 text-stone-400"
-              aria-hidden="true"
-            >
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-            Mark as unread
-          </button>
 
           <div className="my-1 border-t border-stone-200 dark:border-stone-800" />
 
