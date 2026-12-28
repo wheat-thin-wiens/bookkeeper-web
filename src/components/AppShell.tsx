@@ -1,10 +1,13 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useCurrentUser, useLogoutMutation } from '../features/auth/queries'
+import { useShelves } from '../features/book/queries'
 import { ThemeToggle } from './ThemeToggle'
 
 export function AppShell() {
   const { data: user } = useCurrentUser()
+  const { data: shelves } = useShelves()
   const logoutMutation = useLogoutMutation()
+  const hasCategories = (shelves?.length ?? 0) > 0
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -20,6 +23,14 @@ export function AppShell() {
             >
               Library
             </Link>
+            {hasCategories && (
+              <Link
+                to="/categories"
+                className="hover:text-stone-900 dark:hover:text-stone-100 [&.active]:text-stone-950 dark:[&.active]:text-white"
+              >
+                Categories
+              </Link>
+            )}
             <Link
               to="/upload"
               className="hover:text-stone-900 dark:hover:text-stone-100 [&.active]:text-stone-950 dark:[&.active]:text-white"

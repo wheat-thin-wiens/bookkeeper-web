@@ -7,6 +7,7 @@ import {
   useUpsertReadingProgressMutation,
 } from '../reader/queries'
 import { BookActionsMenu } from './BookActionsMenu'
+import { BookCategoriesButton } from './BookCategoriesButton'
 import { BookHighlightsSection } from './BookHighlightsSection'
 import { EditMetadataModal } from './EditMetadataModal'
 import { MetadataSuggestionsModal } from './MetadataSuggestionsModal'
@@ -299,6 +300,8 @@ export function BookDetailPage() {
                 </>
               )}
             </button>
+
+            <BookCategoriesButton bookId={book.id} />
 
             {primaryFile && (
               <a

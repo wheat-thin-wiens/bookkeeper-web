@@ -8,9 +8,12 @@ import { apiClient, unwrap } from '../../api'
 import type {
   Annotation,
   Book,
+  CreateShelfInput,
   ImportPDFResult,
   MetadataSearchResult,
   ReadingListItem,
+  Shelf,
+  ShelfDetail,
   UpdateBookInput,
 } from '../../types'
 import { libraryKeys } from '../library/queries'
@@ -20,8 +23,14 @@ export const bookKeys = {
   detail: (bookId: string) => [...bookKeys.all, bookId] as const,
   annotations: (bookId: string) =>
     [...bookKeys.all, bookId, 'annotations'] as const,
+  shelves: (bookId: string) => [...bookKeys.all, bookId, 'shelves'] as const,
   suggestions: (bookId: string) =>
     [...bookKeys.all, bookId, 'metadata-suggestions'] as const,
+}
+
+export const shelfKeys = {
+  all: ['shelves'] as const,
+  detail: (shelfId: string) => [...shelfKeys.all, shelfId] as const,
 }
 
 export const readingListKeys = {
@@ -174,6 +183,113 @@ export function useRemoveFromReadingListMutation(bookId: string) {
         (prev) =>
           prev ? prev.filter((item) => item.book_id !== bookId) : undefined,
       )
+    },
+  })
+}
+
+export function shelvesListQueryOptions() {
+  return queryOptions({
+    queryKey: shelfKeys.all,
+    queryFn: async (): Promise<Shelf[]> => {
+      const result = unwrap(await apiClient.GET('/shelves'))
+      return result.items
+    },
+  })
+}
+
+export function shelfDetailQueryOptions(shelfId: string) {
+  return queryOptions({
+    queryKey: shelfKeys.detail(shelfId),
+    queryFn: async (): Promise<ShelfDetail> => {
+      return unwrap(
+        await apiClient.GET('/shelves/{id}', {
+          params: { path: { id: shelfId } },
+        }),
+      )
+    },
+  })
+}
+
+export function bookShelvesQueryOptions(bookId: string) {
+  return queryOptions({
+    queryKey: bookKeys.shelves(bookId),
+    queryFn: async (): Promise<Shelf[]> => {
+      const result = unwrap(
+        await apiClient.GET('/books/{id}/shelves', {
+          params: { path: { id: bookId } },
+        }),
+      )
+      return result.items
+    },
+  })
+}
+
+export function useShelves() {
+  return useQuery(shelvesListQueryOptions())
+}
+
+export function useShelfDetail(shelfId: string) {
+  return useQuery(shelfDetailQueryOptions(shelfId))
+}
+
+export function useBookShelves(bookId: string) {
+  return useQuery(bookShelvesQueryOptions(bookId))
+}
+
+export function useCreateShelfMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (body: CreateShelfInput): Promise<Shelf> => {
+      return unwrap(await apiClient.POST('/shelves', { body }))
+    },
+    onSuccess: (created) => {
+      queryClient.setQueryData<Shelf[]>(shelfKeys.all, (prev) =>
+        prev ? [...prev, created] : [created],
+      )
+      void queryClient.invalidateQueries({ queryKey: shelfKeys.all })
+    },
+  })
+}
+
+export function useAddBookToShelfMutation(bookId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (shelfId: string): Promise<void> => {
+      unwrap(
+        await apiClient.PUT('/shelves/{id}/books/{bookId}', {
+          params: { path: { id: shelfId, bookId } },
+        }),
+      )
+    },
+    onSuccess: (_data, shelfId) => {
+      void queryClient.invalidateQueries({ queryKey: bookKeys.shelves(bookId) })
+      void queryClient.invalidateQueries({ queryKey: shelfKeys.all })
+      void queryClient.invalidateQueries({
+        queryKey: shelfKeys.detail(shelfId),
+      })
+    },
+  })
+}
+
+export function useRemoveBookFromShelfMutation(bookId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (shelfId: string): Promise<void> => {
+      unwrap(
+        await apiClient.DELETE('/shelves/{id}/books/{bookId}', {
+          params: { path: { id: shelfId, bookId } },
+        }),
+      )
+    },
+    onSuccess: (_data, shelfId) => {
+      void queryClient.invalidateQueries({ queryKey: bookKeys.shelves(bookId) })
+      void queryClient.invalidateQueries({ queryKey: shelfKeys.all })
+      void queryClient.invalidateQueries({
+        queryKey: shelfKeys.detail(shelfId),
+      })
     },
   })
 }

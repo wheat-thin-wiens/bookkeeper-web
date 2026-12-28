@@ -10,6 +10,8 @@ import { AppShell } from './components/AppShell'
 import { UsersPage } from './features/auth/UsersPage'
 import { BookDetailPage } from './features/book/BookDetailPage'
 import { IngestPage } from './features/ingest/IngestPage'
+import { CategoriesPage } from './features/library/CategoriesPage'
+import { CategoryDetailPage } from './features/library/CategoryDetailPage'
 import { LibraryPage } from './features/library/LibraryPage'
 import { queryClient } from './queryClient'
 
@@ -25,6 +27,18 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   component: LibraryPage,
+})
+
+const categoriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/categories',
+  component: CategoriesPage,
+})
+
+const categoryDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/categories/$categoryId',
+  component: CategoryDetailPage,
 })
 
 const bookDetailRoute = createRoute({
@@ -64,6 +78,8 @@ const loginRedirectRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  categoriesRoute,
+  categoryDetailRoute,
   bookDetailRoute,
   readerRoute,
   ingestRoute,
