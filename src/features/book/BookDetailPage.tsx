@@ -93,7 +93,7 @@ export function BookDetailPage() {
     return (
       <div className="space-y-4">
         <Link
-          to="/"
+          to="/library"
           className="inline-flex items-center gap-1.5 text-sm text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
         >
           ← Back to Library
@@ -153,7 +153,7 @@ export function BookDetailPage() {
   return (
     <div className="space-y-6">
       <Link
-        to="/"
+        to="/library"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
       >
         ← Back to Library
@@ -590,7 +590,7 @@ export function BookDetailPage() {
                   deleteBookMutation.mutate(undefined, {
                     onSuccess: () => {
                       setActiveModal(null)
-                      void navigate({ to: '/', replace: true })
+                      void navigate({ to: '/library', replace: true })
                     },
                   })
                 }}

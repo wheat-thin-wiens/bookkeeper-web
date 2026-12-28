@@ -12,6 +12,7 @@ import { BookDetailPage } from './features/book/BookDetailPage'
 import { IngestPage } from './features/ingest/IngestPage'
 import { CategoriesPage } from './features/library/CategoriesPage'
 import { CategoryDetailPage } from './features/library/CategoryDetailPage'
+import { HomePage } from './features/library/HomePage'
 import { LibraryPage } from './features/library/LibraryPage'
 import { queryClient } from './queryClient'
 
@@ -26,6 +27,12 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  component: HomePage,
+})
+
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/library',
   component: LibraryPage,
 })
 
@@ -78,6 +85,7 @@ const loginRedirectRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  libraryRoute,
   categoriesRoute,
   categoryDetailRoute,
   bookDetailRoute,

@@ -19,6 +19,13 @@ export function AppShell() {
           <nav className="flex items-center gap-4 text-sm font-medium text-stone-600 dark:text-stone-400">
             <Link
               to="/"
+              activeOptions={{ exact: true }}
+              className="hover:text-stone-900 dark:hover:text-stone-100 [&.active]:text-stone-950 dark:[&.active]:text-white"
+            >
+              Home
+            </Link>
+            <Link
+              to="/library"
               className="hover:text-stone-900 dark:hover:text-stone-100 [&.active]:text-stone-950 dark:[&.active]:text-white"
             >
               Library

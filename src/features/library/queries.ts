@@ -1,4 +1,9 @@
-import { queryOptions, useQueries, useQuery } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+} from '@tanstack/react-query'
 import { apiClient, unwrap } from '../../api'
 import type {
   Book,
@@ -13,6 +18,8 @@ export const libraryKeys = {
   all: ['library'] as const,
   books: (params?: { limit?: number; offset?: number }) =>
     [...libraryKeys.all, 'books', params ?? {}] as const,
+  allBooks: (limit: number) =>
+    [...libraryKeys.all, 'all-books', { limit }] as const,
 }
 
 export function booksListQueryOptions(params?: {
@@ -75,6 +82,27 @@ export function useRecentlyAddedBooks(limit = 20) {
       ...data,
       items: sortBooksByRecentlyAdded(data.items),
     }),
+  })
+}
+
+export function useLibraryBooks(pageSize = 48) {
+  return useInfiniteQuery({
+    queryKey: libraryKeys.allBooks(pageSize),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<ListBooksResult> => {
+      return unwrap(
+        await apiClient.GET('/books', {
+          params: { query: { limit: pageSize, offset: pageParam } },
+        }),
+      )
+    },
+    getNextPageParam: (lastPage) => {
+      const nextOffset = lastPage.offset + lastPage.items.length
+      if (lastPage.items.length === 0 || nextOffset >= lastPage.total) {
+        return undefined
+      }
+      return nextOffset
+    },
   })
 }
 
