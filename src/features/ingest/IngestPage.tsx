@@ -6,6 +6,7 @@ import {
   useUploadBookMutation,
   type UploadHighlightsChoice,
 } from './queries'
+import { createUploadItemId } from './uploadUtils'
 
 type UploadStatus = 'queued' | 'uploading' | 'done' | 'error'
 
@@ -142,7 +143,7 @@ export function IngestPage() {
     }
 
     const newItems: UploadQueueItem[] = files.map((file) => ({
-      id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
+      id: createUploadItemId(file),
       file,
       status: 'queued',
     }))
