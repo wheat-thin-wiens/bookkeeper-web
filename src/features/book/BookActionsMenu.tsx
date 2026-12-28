@@ -146,6 +146,8 @@ export function BookActionsMenu({
             Mark as unread
           </button>
 
+          <div className="my-1 border-t border-stone-200 dark:border-stone-800" />
+
           <button
             type="button"
             role="menuitem"
@@ -226,8 +228,6 @@ export function BookActionsMenu({
               Set cover from page
             </button>
           )}
-
-          <div className="my-1 border-t border-stone-200 dark:border-stone-800" />
 
           <div className="my-1 border-t border-stone-200 dark:border-stone-800" />
 
