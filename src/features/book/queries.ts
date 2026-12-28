@@ -362,3 +362,23 @@ export function useSetBookCoverFromFileMutation(bookId: string) {
     },
   })
 }
+
+export function useDeleteBookMutation(bookId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      unwrap(
+        await apiClient.DELETE('/books/{id}', {
+          params: { path: { id: bookId } },
+        }),
+      )
+    },
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: bookKeys.detail(bookId) })
+      void queryClient.invalidateQueries({ queryKey: libraryKeys.all })
+      void queryClient.invalidateQueries({ queryKey: readingListKeys.all })
+      void queryClient.invalidateQueries({ queryKey: shelfKeys.all })
+    },
+  })
+}

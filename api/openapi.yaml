@@ -290,7 +290,7 @@ paths:
                 highlights:
                   type: string
                   enum: [preserve, reset]
-                  description: Optional uploader choice for embedded PDF highlights; omit to check embedded_highlight_count and prompt the uploader
+                  description: Optional uploader choice for embedded PDF highlights; 'preserve' imports them for the uploader, 'reset' strips embedded highlights and markup annotations from the PDF before storing, and omitting it returns embedded_highlight_count so the client can prompt the uploader
       responses:
         "201":
           description: Book ingested and added to catalog
@@ -353,11 +353,15 @@ paths:
           $ref: "#/components/responses/ErrorResponse"
     delete:
       operationId: deleteBook
-      summary: Delete a book record from the catalog
+      summary: Delete a book record from the catalog (admin only)
       responses:
         "204":
           description: Book deleted
         "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
           $ref: "#/components/responses/ErrorResponse"
         "404":
           $ref: "#/components/responses/ErrorResponse"
@@ -794,10 +798,10 @@ paths:
           $ref: "#/components/responses/ErrorResponse"
     delete:
       operationId: deleteAllAnnotations
-      summary: Delete all highlights and annotations for the current user in a book
+      summary: Delete all highlights and annotations for the current user in a book and strip embedded highlights from the book's PDF file(s)
       responses:
         "204":
-          description: All annotations deleted
+          description: All annotations deleted and embedded PDF highlights removed
         "400":
           $ref: "#/components/responses/ErrorResponse"
         "401":

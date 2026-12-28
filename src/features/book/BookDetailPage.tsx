@@ -1,7 +1,8 @@
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 import { getApiErrorMessage, getBookCoverUrl, getBookFileUrl } from '../../api'
 import type { MetadataSuggestion } from '../../types'
+import { useCurrentUser } from '../auth/queries'
 import {
   useReadingProgress,
   useUpsertReadingProgressMutation,
@@ -16,6 +17,7 @@ import {
   useBook,
   useBookAnnotations,
   useDeleteAllAnnotationsMutation,
+  useDeleteBookMutation,
   useReadingList,
   useRemoveFromReadingListMutation,
 } from './queries'
@@ -46,17 +48,26 @@ function formatAddedDate(isoDate: string): string {
 
 export function BookDetailPage() {
   const { bookId } = useParams({ from: '/books/$bookId' })
+  const navigate = useNavigate()
+  const { data: currentUser } = useCurrentUser()
+  const isAdmin = currentUser?.role === 'admin'
   const bookQuery = useBook(bookId)
   const annotationsQuery = useBookAnnotations(bookId)
   const progressQuery = useReadingProgress(bookId)
   const readingListQuery = useReadingList()
   const upsertProgressMutation = useUpsertReadingProgressMutation(bookId)
   const deleteAllAnnotationsMutation = useDeleteAllAnnotationsMutation(bookId)
+  const deleteBookMutation = useDeleteBookMutation(bookId)
   const addToReadingListMutation = useAddToReadingListMutation(bookId)
   const removeFromReadingListMutation = useRemoveFromReadingListMutation(bookId)
 
   const [activeModal, setActiveModal] = useState<
-    'edit' | 'suggestions' | 'pick-cover' | 'clear-highlights' | null
+    | 'edit'
+    | 'suggestions'
+    | 'pick-cover'
+    | 'clear-highlights'
+    | 'delete-book'
+    | null
   >(null)
   const [draftSuggestion, setDraftSuggestion] =
     useState<MetadataSuggestion | null>(null)
@@ -203,6 +214,8 @@ export function BookDetailPage() {
               hasPdfFile={hasPdfFile}
               highlightCount={annotationsQuery.data?.length ?? 0}
               isClearingHighlights={deleteAllAnnotationsMutation.isPending}
+              canDeleteBook={isAdmin}
+              isDeletingBook={deleteBookMutation.isPending}
               onEditMetadata={() => {
                 setDraftSuggestion(null)
                 setActiveModal('edit')
@@ -230,6 +243,10 @@ export function BookDetailPage() {
               onClearAllHighlights={() => {
                 deleteAllAnnotationsMutation.reset()
                 setActiveModal('clear-highlights')
+              }}
+              onDeleteBook={() => {
+                deleteBookMutation.reset()
+                setActiveModal('delete-book')
               }}
             />
           </div>
@@ -520,6 +537,66 @@ export function BookDetailPage() {
                 {deleteAllAnnotationsMutation.isPending
                   ? 'Clearing…'
                   : 'Clear all'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isAdmin && activeModal === 'delete-book' && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-book-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-stone-200 bg-white p-6 shadow-xl dark:border-stone-800 dark:bg-stone-900">
+            <h2
+              id="delete-book-title"
+              className="text-lg font-semibold text-stone-900 dark:text-stone-100"
+            >
+              Delete book
+            </h2>
+            <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+              Permanently remove{' '}
+              <span className="font-semibold text-stone-900 dark:text-stone-100">
+                {book.title}
+              </span>{' '}
+              from your library? This cannot be undone.
+            </p>
+
+            {deleteBookMutation.isError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
+              >
+                {getApiErrorMessage(deleteBookMutation.error)}
+              </div>
+            )}
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                disabled={deleteBookMutation.isPending}
+                className="rounded-md border border-stone-300 bg-white px-3.5 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteBookMutation.isPending}
+                onClick={() => {
+                  deleteBookMutation.mutate(undefined, {
+                    onSuccess: () => {
+                      setActiveModal(null)
+                      void navigate({ to: '/', replace: true })
+                    },
+                  })
+                }}
+                className="rounded-md bg-red-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-red-700 dark:hover:bg-red-600"
+              >
+                {deleteBookMutation.isPending ? 'Deleting…' : 'Delete'}
               </button>
             </div>
           </div>

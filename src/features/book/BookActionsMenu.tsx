@@ -7,12 +7,15 @@ interface BookActionsMenuProps {
   hasPdfFile?: boolean
   highlightCount?: number
   isClearingHighlights?: boolean
+  canDeleteBook?: boolean
+  isDeletingBook?: boolean
   onEditMetadata: () => void
   onSuggestMetadata: () => void
   onPickCoverPage: () => void
   onMarkAsRead: () => void
   onMarkAsUnread: () => void
   onClearAllHighlights: () => void
+  onDeleteBook: () => void
 }
 
 export function BookActionsMenu({
@@ -21,12 +24,15 @@ export function BookActionsMenu({
   hasPdfFile = false,
   highlightCount = 0,
   isClearingHighlights = false,
+  canDeleteBook = false,
+  isDeletingBook = false,
   onEditMetadata,
   onSuggestMetadata,
   onPickCoverPage,
   onMarkAsRead,
   onMarkAsUnread,
   onClearAllHighlights,
+  onDeleteBook,
 }: BookActionsMenuProps) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -252,6 +258,38 @@ export function BookActionsMenu({
             </svg>
             Clear all highlights
           </button>
+
+          {canDeleteBook && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isDeletingBook}
+              onClick={() => {
+                setOpen(false)
+                onDeleteBook()
+              }}
+              className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-red-600 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-45 dark:text-red-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                <line x1="10" x2="10" y1="11" y2="17" />
+                <line x1="14" x2="14" y1="11" y2="17" />
+              </svg>
+              Delete book
+            </button>
+          )}
         </div>
       )}
     </div>
