@@ -1,12 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { getApiErrorMessage } from '../../api'
 import { BookCard } from './BookCard'
-import { useLibraryBooks } from './queries'
+import { useLibraryBooks, useReadBookIds } from './queries'
 
 const PAGE_SIZE = 48
 
 export function LibraryPage() {
   const libraryQuery = useLibraryBooks(PAGE_SIZE)
+  const readBookIds = useReadBookIds()
 
   if (libraryQuery.isPending) {
     return (
@@ -78,7 +79,11 @@ export function LibraryPage() {
         <>
           <div className="flex flex-wrap gap-5">
             {books.map((book) => (
-              <BookCard key={book.id} book={book} />
+              <BookCard
+                key={book.id}
+                book={book}
+                isRead={readBookIds.has(book.id)}
+              />
             ))}
           </div>
 

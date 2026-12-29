@@ -8,6 +8,7 @@ interface BookRowProps {
   title: string
   books: readonly Book[]
   progressByBookId?: ReadonlyMap<string, number>
+  readBookIds?: ReadonlySet<string>
   isPending: boolean
   error: unknown
   onRetry?: () => void
@@ -19,6 +20,7 @@ export function BookRow({
   title,
   books,
   progressByBookId,
+  readBookIds,
   isPending,
   error,
   onRetry,
@@ -144,6 +146,7 @@ export function BookRow({
               key={book.id}
               book={book}
               progress={progressByBookId?.get(book.id)}
+              isRead={readBookIds?.has(book.id)}
             />
           ))}
         </div>

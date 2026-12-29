@@ -6,9 +6,10 @@ import type { Book } from '../../types'
 interface BookCardProps {
   book: Book
   progress?: number
+  isRead?: boolean
 }
 
-export function BookCard({ book, progress }: BookCardProps) {
+export function BookCard({ book, progress, isRead = false }: BookCardProps) {
   const [coverFailed, setCoverFailed] = useState(false)
   const showCover = book.has_cover && !coverFailed
   const primaryAuthor = book.authors.map((author) => author.name).join(', ')
@@ -49,6 +50,30 @@ export function BookCard({ book, progress }: BookCardProps) {
         {primaryFormat && (
           <span className="absolute top-2 right-2 rounded bg-stone-950/75 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-stone-100 backdrop-blur-xs">
             {primaryFormat}
+          </span>
+        )}
+
+        {isRead && (
+          <span
+            title="Read"
+            aria-label="Read"
+            className={`absolute right-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md ring-2 ring-white/90 dark:bg-emerald-500 dark:ring-stone-900/90 ${
+              clampedProgress !== null ? 'bottom-3' : 'bottom-2'
+            }`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
           </span>
         )}
 

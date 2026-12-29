@@ -61,6 +61,54 @@ export function readingProgressListQueryOptions(params?: {
   })
 }
 
+const READING_PROGRESS_PAGE_SIZE = 100
+const MAX_READING_PROGRESS_PAGES = 50
+const EMPTY_READ_BOOK_IDS: ReadonlySet<string> = new Set()
+
+export function allReadingProgressQueryOptions() {
+  return queryOptions({
+    queryKey: [...readerKeys.all, 'list', 'all'] as const,
+    queryFn: async (): Promise<ReadingProgress[]> => {
+      const items: ReadingProgress[] = []
+      for (let page = 0; page < MAX_READING_PROGRESS_PAGES; page += 1) {
+        const offset = page * READING_PROGRESS_PAGE_SIZE
+        const result = unwrap(
+          await apiClient.GET('/reading/progress', {
+            params: {
+              query: { limit: READING_PROGRESS_PAGE_SIZE, offset },
+            },
+          }),
+        )
+        items.push(...result.items)
+        if (result.items.length < READING_PROGRESS_PAGE_SIZE) {
+          break
+        }
+      }
+      return items
+    },
+  })
+}
+
+export function getReadBookIds(
+  entries: readonly ReadingProgress[],
+): ReadonlySet<string> {
+  const ids = new Set<string>()
+  for (const entry of entries) {
+    if (entry.status === 'finished') {
+      ids.add(entry.book_id)
+    }
+  }
+  return ids
+}
+
+export function useReadBookIds(): ReadonlySet<string> {
+  const query = useQuery({
+    ...allReadingProgressQueryOptions(),
+    select: getReadBookIds,
+  })
+  return query.data ?? EMPTY_READ_BOOK_IDS
+}
+
 export function sortBooksByRecentlyAdded(books: readonly Book[]): Book[] {
   return [...books].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),

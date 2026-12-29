@@ -251,6 +251,47 @@ export function BookDetailPage() {
             />
           </div>
 
+          {/* Reading Status Indicator */}
+          {progressQuery.data?.status === 'finished' && (
+            <div
+              role="status"
+              className="inline-flex flex-wrap items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-900 shadow-2xs dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white dark:bg-emerald-500">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-3 w-3"
+                  aria-hidden="true"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </span>
+              <span>Read</span>
+              {progressQuery.data.finished_at && (
+                <span className="text-xs font-normal text-emerald-700 dark:text-emerald-300/90">
+                  · Finished {formatAddedDate(progressQuery.data.finished_at)}
+                </span>
+              )}
+            </div>
+          )}
+
+          {progressQuery.data?.status === 'reading' && (
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-sm font-medium text-sky-900 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
+            >
+              <span>
+                Reading · {Math.round(progressQuery.data.progress * 100)}%
+              </span>
+            </div>
+          )}
+
           {/* Primary Action Row */}
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -329,16 +370,6 @@ export function BookDetailPage() {
               >
                 Download ({primaryFile.format.toUpperCase()})
               </a>
-            )}
-            {progressQuery.data?.status === 'finished' && (
-              <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                Read
-              </span>
-            )}
-            {progressQuery.data?.status === 'reading' && (
-              <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-800 dark:bg-sky-950/70 dark:text-sky-300">
-                Reading · {Math.round(progressQuery.data.progress * 100)}%
-              </span>
             )}
           </div>
 

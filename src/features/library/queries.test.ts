@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Book, ReadingListItem } from '../../types'
+import type { Book, ReadingListItem, ReadingProgress } from '../../types'
 import {
+  getReadBookIds,
   sortBooksByRecentlyAdded,
   sortReadingListByDateAdded,
 } from './queries'
@@ -45,5 +46,51 @@ describe('sortReadingListByDateAdded', () => {
 
     expect(sorted.map((item) => item.book_id)).toEqual(['b', 'c', 'a'])
     expect(items.map((item) => item.book_id)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('getReadBookIds', () => {
+  it('returns only book IDs whose reading status is finished', () => {
+    const entries: ReadingProgress[] = [
+      {
+        user_id: 'u1',
+        book_id: 'book-finished-1',
+        location: '',
+        progress: 1,
+        status: 'finished',
+        updated_at: '2026-03-01T00:00:00Z',
+      },
+      {
+        user_id: 'u1',
+        book_id: 'book-reading',
+        location: 'cfi',
+        progress: 0.45,
+        status: 'reading',
+        updated_at: '2026-03-02T00:00:00Z',
+      },
+      {
+        user_id: 'u1',
+        book_id: 'book-unread',
+        location: '',
+        progress: 0,
+        status: 'unread',
+        updated_at: '2026-03-03T00:00:00Z',
+      },
+      {
+        user_id: 'u1',
+        book_id: 'book-finished-2',
+        location: '',
+        progress: 1,
+        status: 'finished',
+        finished_at: '2026-03-04T00:00:00Z',
+        updated_at: '2026-03-04T00:00:00Z',
+      },
+    ]
+
+    const ids = getReadBookIds(entries)
+
+    expect(Array.from(ids)).toEqual(['book-finished-1', 'book-finished-2'])
+    expect(ids.has('book-reading')).toBe(false)
+    expect(ids.has('book-unread')).toBe(false)
   })
 })

@@ -2,10 +2,12 @@ import { Link, useParams } from '@tanstack/react-router'
 import { getApiErrorMessage } from '../../api'
 import { useShelfDetail } from '../book/queries'
 import { BookCard } from './BookCard'
+import { useReadBookIds } from './queries'
 
 export function CategoryDetailPage() {
   const { categoryId } = useParams({ from: '/categories/$categoryId' })
   const shelfQuery = useShelfDetail(categoryId)
+  const readBookIds = useReadBookIds()
 
   if (shelfQuery.isPending) {
     return (
@@ -85,7 +87,11 @@ export function CategoryDetailPage() {
       ) : (
         <div className="flex flex-wrap gap-5">
           {category.books.map((book) => (
-            <BookCard key={book.id} book={book} />
+            <BookCard
+              key={book.id}
+              book={book}
+              isRead={readBookIds.has(book.id)}
+            />
           ))}
         </div>
       )}
