@@ -25,6 +25,9 @@ export type BookFile = Schemas['BookFile']
 export type Book = Schemas['Book']
 export type ListBooksResult = Schemas['ListBooksResult']
 export type IngestResult = Schemas['IngestResult']
+export type ExtractedMetadataSummary = Schemas['ExtractedMetadataSummary']
+export type DuplicateMatch = Schemas['DuplicateMatch']
+export type PotentialDuplicateConflict = Schemas['PotentialDuplicateConflict']
 export type UpdateBookInput = Schemas['UpdateBookInput']
 
 // Reading, Bookmarks & Annotations

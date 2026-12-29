@@ -291,6 +291,10 @@ paths:
                   type: string
                   enum: [preserve, reset]
                   description: Optional uploader choice for embedded PDF highlights; 'preserve' imports them for the uploader, 'reset' strips embedded highlights and markup annotations from the PDF before storing, and omitting it returns embedded_highlight_count so the client can prompt the uploader
+                force:
+                  type: boolean
+                  default: false
+                  description: When true, bypasses metadata-based duplicate detection and ingests the book even if matching book(s) already exist in the library
       responses:
         "201":
           description: Book ingested and added to catalog
@@ -306,6 +310,12 @@ paths:
                 $ref: "#/components/schemas/IngestResult"
         "400":
           $ref: "#/components/responses/ErrorResponse"
+        "409":
+          description: Potential duplicate book detected via extracted or external metadata search; file was not stored—re-submit with force=true to upload anyway
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PotentialDuplicateConflict"
         "415":
           $ref: "#/components/responses/ErrorResponse"
 
@@ -1570,6 +1580,52 @@ components:
         embedded_highlight_count:
           type: integer
           description: Number of embedded highlight annotations detected in an uploaded PDF (used to prompt the uploader)
+
+    ExtractedMetadataSummary:
+      type: object
+      required: [title, authors]
+      properties:
+        title:
+          type: string
+        authors:
+          type: array
+          items:
+            type: string
+        isbn_10:
+          type: string
+          nullable: true
+        isbn_13:
+          type: string
+          nullable: true
+
+    DuplicateMatch:
+      type: object
+      required: [book, match_reason]
+      properties:
+        book:
+          $ref: "#/components/schemas/Book"
+        match_reason:
+          type: string
+          enum: [isbn_13, isbn_10, title_author, title]
+          description: How the existing library book matched the uploaded book or external metadata suggestion
+        matched_suggestion:
+          $ref: "#/components/schemas/MetadataSuggestion"
+
+    PotentialDuplicateConflict:
+      type: object
+      required: [error, code, matches, extracted_metadata]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [potential_duplicate]
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicateMatch"
+        extracted_metadata:
+          $ref: "#/components/schemas/ExtractedMetadataSummary"
 
     UpdateBookInput:
       type: object

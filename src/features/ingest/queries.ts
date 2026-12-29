@@ -1,15 +1,24 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, unwrap } from '../../api'
-import type { Book, IngestResult } from '../../types'
+import type {
+  Book,
+  IngestResult,
+  PotentialDuplicateConflict,
+} from '../../types'
 import { bookKeys } from '../book/queries'
 import { libraryKeys } from '../library/queries'
+import {
+  buildUploadFormData,
+  isPotentialDuplicateConflict,
+  type UploadBookVariables,
+  type UploadHighlightsChoice,
+} from './uploadUtils'
 
-export type UploadHighlightsChoice = 'preserve' | 'reset'
+export type { UploadBookVariables, UploadHighlightsChoice }
 
-export interface UploadBookVariables {
-  file: File
-  highlights?: UploadHighlightsChoice
-}
+export type UploadBookOutcome =
+  | { status: 'ingested'; result: IngestResult }
+  | { status: 'potential_duplicate'; conflict: PotentialDuplicateConflict }
 
 export function useUploadBookMutation() {
   const queryClient = useQueryClient()
@@ -18,25 +27,32 @@ export function useUploadBookMutation() {
     mutationFn: async ({
       file,
       highlights,
-    }: UploadBookVariables): Promise<IngestResult> => {
-      return unwrap(
-        await apiClient.POST('/books', {
-          body: {
-            file: file as unknown as string,
-            ...(highlights ? { highlights } : {}),
-          },
-          bodySerializer: () => {
-            const formData = new FormData()
-            formData.append('file', file)
-            if (highlights) {
-              formData.append('highlights', highlights)
-            }
-            return formData
-          },
-        }),
-      )
+      force,
+    }: UploadBookVariables): Promise<UploadBookOutcome> => {
+      const res = await apiClient.POST('/books', {
+        body: {
+          file: file as unknown as string,
+          ...(highlights ? { highlights } : {}),
+          ...(force ? { force } : {}),
+        },
+        bodySerializer: () => buildUploadFormData({ file, highlights, force }),
+      })
+
+      if (
+        res.response.status === 409 &&
+        isPotentialDuplicateConflict(res.error)
+      ) {
+        return { status: 'potential_duplicate', conflict: res.error }
+      }
+
+      return { status: 'ingested', result: unwrap(res) }
     },
-    onSuccess: (result) => {
+    onSuccess: (outcome) => {
+      if (outcome.status !== 'ingested') {
+        return
+      }
+
+      const { result } = outcome
       queryClient.setQueryData<Book>(
         bookKeys.detail(result.book.id),
         result.book,

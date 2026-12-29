@@ -195,7 +195,7 @@ export interface paths {
         get: operations["getBook"];
         put?: never;
         post?: never;
-        /** Delete a book record from the catalog */
+        /** Delete a book record from the catalog (admin only) */
         delete: operations["deleteBook"];
         options?: never;
         head?: never;
@@ -407,7 +407,7 @@ export interface paths {
         put?: never;
         /** Create an annotation (highlight and/or note) for a book */
         post: operations["createAnnotation"];
-        /** Delete all highlights and annotations for the current user in a book */
+        /** Delete all highlights and annotations for the current user in a book and strip embedded highlights from the book's PDF file(s) */
         delete: operations["deleteAllAnnotations"];
         options?: never;
         head?: never;
@@ -792,6 +792,28 @@ export interface components {
             duplicate: boolean;
             /** @description Number of embedded highlight annotations detected in an uploaded PDF (used to prompt the uploader) */
             embedded_highlight_count: number;
+        };
+        ExtractedMetadataSummary: {
+            title: string;
+            authors: string[];
+            isbn_10?: string | null;
+            isbn_13?: string | null;
+        };
+        DuplicateMatch: {
+            book: components["schemas"]["Book"];
+            /**
+             * @description How the existing library book matched the uploaded book or external metadata suggestion
+             * @enum {string}
+             */
+            match_reason: "isbn_13" | "isbn_10" | "title_author" | "title";
+            matched_suggestion?: components["schemas"]["MetadataSuggestion"];
+        };
+        PotentialDuplicateConflict: {
+            error: string;
+            /** @enum {string} */
+            code: "potential_duplicate";
+            matches: components["schemas"]["DuplicateMatch"][];
+            extracted_metadata: components["schemas"]["ExtractedMetadataSummary"];
         };
         UpdateBookInput: {
             title?: string;
@@ -1367,10 +1389,15 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /**
-                     * @description Optional uploader choice for embedded PDF highlights; omit to check embedded_highlight_count and prompt the uploader
+                     * @description Optional uploader choice for embedded PDF highlights; 'preserve' imports them for the uploader, 'reset' strips embedded highlights and markup annotations from the PDF before storing, and omitting it returns embedded_highlight_count so the client can prompt the uploader
                      * @enum {string}
                      */
                     highlights?: "preserve" | "reset";
+                    /**
+                     * @description When true, bypasses metadata-based duplicate detection and ingests the book even if matching book(s) already exist in the library
+                     * @default false
+                     */
+                    force?: boolean;
                 };
             };
         };
@@ -1394,6 +1421,15 @@ export interface operations {
                 };
             };
             400: components["responses"]["ErrorResponse"];
+            /** @description Potential duplicate book detected via extracted or external metadata search; file was not stored—re-submit with force=true to upload anyway */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PotentialDuplicateConflict"];
+                };
+            };
             415: components["responses"]["ErrorResponse"];
         };
     };
@@ -1440,6 +1476,8 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["ErrorResponse"];
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
         };
     };
@@ -1929,7 +1967,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description All annotations deleted */
+            /** @description All annotations deleted and embedded PDF highlights removed */
             204: {
                 headers: {
                     [name: string]: unknown;
