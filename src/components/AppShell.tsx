@@ -1,13 +1,21 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useCurrentUser, useLogoutMutation } from '../features/auth/queries'
 import { useShelves } from '../features/book/queries'
+import { useUploadQueue } from '../features/ingest/uploadQueueStore'
 import { ThemeToggle } from './ThemeToggle'
 
 export function AppShell() {
   const { data: user } = useCurrentUser()
   const { data: shelves } = useShelves()
   const logoutMutation = useLogoutMutation()
+  const uploadQueue = useUploadQueue()
   const hasCategories = (shelves?.length ?? 0) > 0
+  const activeUploadCount = uploadQueue.items.filter(
+    (item) => item.status === 'queued' || item.status === 'uploading',
+  ).length
+  const attentionUploadCount =
+    uploadQueue.items.filter((item) => item.status === 'conflict').length +
+    uploadQueue.highlightPrompts.length
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -40,9 +48,24 @@ export function AppShell() {
             )}
             <Link
               to="/upload"
-              className="hover:text-stone-900 dark:hover:text-stone-100 [&.active]:text-stone-950 dark:[&.active]:text-white"
+              className="inline-flex items-center gap-1.5 hover:text-stone-900 dark:hover:text-stone-100 [&.active]:text-stone-950 dark:[&.active]:text-white"
             >
-              Upload
+              <span>Upload</span>
+              {activeUploadCount > 0 ? (
+                <span
+                  aria-label={`${activeUploadCount} uploads in progress`}
+                  className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-sky-800 dark:bg-sky-950/80 dark:text-sky-300"
+                >
+                  {activeUploadCount}
+                </span>
+              ) : attentionUploadCount > 0 ? (
+                <span
+                  aria-label={`${attentionUploadCount} uploads need review`}
+                  className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                >
+                  {attentionUploadCount}
+                </span>
+              ) : null}
             </Link>
             {user?.role === 'admin' && (
               <Link

@@ -12,6 +12,7 @@ import type {
   UpdateUserRequest,
   User,
 } from '../../types'
+import { uploadQueueStore } from '../ingest/uploadQueueStore'
 
 export const authKeys = {
   all: ['auth'] as const,
@@ -97,6 +98,7 @@ export function useLogoutMutation() {
       unwrap(await apiClient.POST('/auth/logout'))
     },
     onSuccess: () => {
+      uploadQueueStore.reset()
       queryClient.setQueryData<User | null>(authKeys.me(), null)
       queryClient.removeQueries({
         predicate: (query) => query.queryKey[0] !== authKeys.all[0],

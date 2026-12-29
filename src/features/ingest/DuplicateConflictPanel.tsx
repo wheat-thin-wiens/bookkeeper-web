@@ -95,8 +95,6 @@ export function DuplicateConflictPanel({
                     <Link
                       to="/books/$bookId"
                       params={{ bookId: book.id }}
-                      target="_blank"
-                      rel="noreferrer"
                       className="truncate text-xs font-semibold text-stone-900 hover:underline dark:text-stone-100"
                     >
                       {book.title}
@@ -136,11 +134,9 @@ export function DuplicateConflictPanel({
                 <Link
                   to="/books/$bookId"
                   params={{ bookId: book.id }}
-                  target="_blank"
-                  rel="noreferrer"
                   className="shrink-0 rounded-md border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
                 >
-                  View ↗
+                  View book
                 </Link>
               </li>
             )
