@@ -44,3 +44,7 @@ Before finishing a task: run `yarn typecheck`, `yarn lint`, `yarn test`, and `ya
 
 ## API Design and Documentation
 The basic API structure for the `bookkeeper-server` package has been completed and can be found in the `api/` directory.
+
+## Client Spec
+The canonical platform-agnostic client feature specification lives in `spec/client-spec.yaml` (validated by `spec/client-spec.schema.json` and `spec/client-spec.test.ts`). Keep `spec/client-spec.yaml` updated whenever user-facing views, flows, or cross-client interoperability rules change in `bookkeeper-web`.
+

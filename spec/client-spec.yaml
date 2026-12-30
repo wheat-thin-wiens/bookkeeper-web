@@ -1,0 +1,774 @@
+# yaml-language-server: $schema=./client-spec.schema.json
+clientSpec: 1.0.0
+
+info:
+  title: Bookkeeper Client Specification
+  version: 0.1.0
+  description: >
+    Platform-agnostic feature, view, state-machine, and interoperability
+    specification for Bookkeeper clients. Captures all features currently
+    implemented in bookkeeper-web so native and constrained-device clients
+    (such as Android and jailbroken Kindles) can implement compatible behavior
+    against api/openapi.yaml.
+  referenceClient: bookkeeper-web
+  apiSpec: ../api/openapi.yaml
+  apiVersion: 0.1.0
+
+conformance:
+  profiles:
+    core:
+      summary: >
+        Minimum viable Bookkeeper client: authentication, Home discovery rows,
+        paginated Library browsing, Book detail, and EPUB/PDF reading with
+        synchronized progress.
+    standard:
+      summary: >
+        Full everyday reader experience: adds Reading List toggling, Categories
+        (shelves) browsing and assignment, text highlighting, and viewing
+        highlighted quotes.
+      includes: [core]
+    curator:
+      summary: >
+        Library curation tools: multi-file upload queue with duplicate conflict
+        and embedded PDF highlight resolution, metadata editing, external
+        metadata suggestions, PDF cover-page picking, and PDF highlight import.
+      includes: [standard]
+    admin:
+      summary: >
+        Administrative capabilities: user account CRUD, role/password
+        management, and permanent book deletion.
+      includes: [curator]
+
+  targets:
+    web:
+      summary: Reference browser client (bookkeeper-web).
+      recommendedProfiles: [core, standard, curator, admin]
+    android:
+      summary: Mobile phone/tablet native client.
+      recommendedProfiles: [core, standard]
+      optionalProfiles: [curator, admin]
+    kindle:
+      summary: >
+        Jailbroken Kindle / e-ink reader client with constrained CPU, RAM,
+        grayscale display, and intermittent connectivity.
+      recommendedProfiles: [core]
+      optionalProfiles: [standard]
+
+interop:
+  api:
+    defaultBasePath: /api/v1
+    errorEnvelope:
+      schema: Error
+      field: error
+      fallback: HTTP status text or generic "Request failed" message.
+    assets:
+      cover:
+        operation: getBookCover
+        cacheBustQueryParam: v
+        cacheBustValue: Book.updated_at
+        fallback: Render title and primary author(s) placeholder when has_cover is false or image fetch fails.
+      file:
+        operation: downloadBookFile
+        downloadQueryParam: download=true
+        supportsRangeAndETag: true
+
+  auth:
+    bootstrapOperation: getAuthStatus
+    sessionCheckOperation: getCurrentUser
+    transports:
+      web:
+        scheme: sessionCookie
+        cookieName: bookkeeper_session
+        notes: Send credentials/cookies with all API and asset requests.
+      native:
+        schemes: [sessionCookie, bearerAuth, basicAuth]
+        notes: >
+          Native clients (Android, Kindle) may authenticate via login/setupAdmin
+          using a persistent cookie jar, or via Bearer personal API tokens
+          (Authorization: Bearer <token>) if configured.
+    unauthenticatedStatus: 401
+    logoutCleanup:
+      - Call logout operation.
+      - Clear in-memory upload queue and any pending user prompts.
+      - Purge all user-scoped cached server data (library, progress, shelves, annotations).
+      - Re-check getAuthStatus and return to the auth gate.
+
+  terminology:
+    shelf: Category
+    shelves: Categories
+    reading_progress_active: Continue Reading
+    reading_list: Reading List
+    status_finished: Read
+    status_unread: Unread
+
+  mutationPolicy:
+    debouncedBackground:
+      - upsertReadingProgress
+    waitForServerConfirmation:
+      - setupAdmin
+      - login
+      - logout
+      - createUser
+      - updateUser
+      - deleteUser
+      - updateBook
+      - deleteBook
+      - setBookCover
+      - createShelf
+      - addBookToShelf
+      - removeBookFromShelf
+      - addToReadingList
+      - removeFromReadingList
+      - createAnnotation
+      - deleteAllAnnotations
+      - importPDFHighlights
+      - uploadBook
+
+  reader:
+    supportedFormats: [epub, pdf]
+    defaultFormatPriority: [epub, pdf]
+    progressSync:
+      debounceMs: 1200
+      flushOnExit: true
+      epubFinishedThreshold: 0.99
+      pdfFinishedRule: page >= numPages
+      statusTransitions:
+        - When reading an EPUB, progress is clamped to [0, 1]; status is "finished" if progress >= 0.99 else "reading".
+        - When reading a PDF, progress is clamped to [0, 1] as page / numPages; status is "finished" if page >= numPages else "reading".
+        - 'Manual "Mark as read" sends { status: "finished", progress: 1 }.'
+        - 'Manual "Mark as unread" sends { status: "unread", progress: 0, location: "", page: null }.'
+    locations:
+      epub:
+        format: EPUB CFI string (e.g. epubcfi(/6/4[chap01]!/4/2/1:0))
+        annotationPrefix: "epubcfi("
+        notes: >
+          Restore initial position from ReadingProgress.location; fall back to
+          the start of the book if the CFI is invalid or missing.
+      pdf:
+        format: 1-based page number string (e.g. "42") or page range ("42-43") for multi-page selections
+        pageField: 1-based integer stored in ReadingProgress.page and Annotation.page
+        notes: >
+          Restore initial position from ReadingProgress.page clamped to [1, numPages].
+          When rendering annotation page badges, accept "N-M", "page:N", or Annotation.page.
+    highlights:
+      pickerPalette:
+        - { name: yellow, label: Yellow, hex: "#eab308" }
+        - { name: green, label: Green, hex: "#22c55e" }
+        - { name: blue, label: Blue, hex: "#3b82f6" }
+        - { name: pink, label: Pink, hex: "#ec4899" }
+        - { name: orange, label: Orange, hex: "#f97316" }
+      namedDisplayColors:
+        yellow: "#eab308"
+        amber: "#f59e0b"
+        orange: "#f97316"
+        green: "#22c55e"
+        blue: "#3b82f6"
+        purple: "#a855f7"
+        pink: "#ec4899"
+        red: "#ef4444"
+      fallbackHex: "#eab308"
+      hexSupport: Accept 3-digit or 6-digit hex strings (#rgb / #rrggbb) in addition to named colors.
+      pdfCoordinates:
+        system: Normalized top-left page fractions in [0, 1] for x, y, width, height (AnnotationPosition.rects).
+        overlayOpacity: 0.35
+      pdfCleanCopyNote: >
+        bookkeeper-web currently fetches downloadBookFile without clean=true.
+        Clients that render Bookkeeper annotations directly over PDF pages may
+        pass clean=true on downloadBookFile if they want the server to strip
+        embedded PDF markup annotations on the fly.
+    readStatusBadge:
+      reads: [listReadingProgress]
+      rule: >
+        Paginate listReadingProgress (limit=100, up to 50 pages) to collect all
+        book_ids with status === "finished". Display a "Read" indicator on book
+        cards across Home, Library, and Category Detail.
+
+  preferences:
+    theme:
+      storageKey: bookkeeper-theme
+      values: [dark, light]
+      default: dark
+      notes: EPUB reader content theme stays synchronized with the app theme.
+    pdfViewMode:
+      storageKey: bookkeeper-pdf-view-mode
+      values: [single, continuous]
+      default: single
+
+navigation:
+  destinations:
+    - id: home
+      label: Home
+      view: home
+      webPath: /
+      profile: core
+    - id: library
+      label: Library
+      view: library
+      webPath: /library
+      profile: core
+    - id: categories
+      label: Categories
+      view: categories
+      webPath: /categories
+      profile: standard
+      visibility: Hide destination when the current user has 0 shelves (listShelves returns empty).
+    - id: upload
+      label: Upload
+      view: upload
+      webPath: /upload
+      profile: curator
+      badge:
+        activeUploads: Show count of queued + uploading items when > 0.
+        attentionNeeded: Otherwise show count of conflict items + pending embedded-highlight prompts when > 0.
+    - id: users
+      label: Users
+      view: users
+      webPath: /users
+      profile: admin
+      visibility: Visible only when currentUser.role === "admin".
+
+  globalControls:
+    - id: user_identity
+      summary: Display signed-in username and a "Sign out" action.
+      profile: core
+      operations: [getCurrentUser, logout]
+    - id: theme_toggle
+      summary: Toggle between light and dark mode (persisted locally).
+      profile: core
+
+views:
+  auth_gate:
+    title: Authentication Gate
+    webPath: /login
+    profile: core
+    roleGuard: unauthenticated
+    summary: >
+      Entry gate shown before the authenticated app shell. Handles initial
+      server connectivity, first-run administrator creation, and user sign-in.
+    reads: [getAuthStatus, getCurrentUser]
+    writes: [setupAdmin, login]
+    states:
+      checking-server: Show loading status ("Checking server…").
+      server-error: Show error message with Retry action calling getAuthStatus.
+      setup: Show "Create admin account" form (username, password, confirm password).
+      checking-session: Show loading status ("Checking session…").
+      session-error: Show error message with Retry action calling getCurrentUser.
+      login: Show "Sign in to Bookkeeper" form (username, password).
+      authenticated: Render main authenticated application shell.
+    rules:
+      - Navigating to /login while authenticated redirects to Home (/).
+      - Theme toggle remains accessible on loading, error, setup, and login screens.
+
+  home:
+    title: Home
+    webPath: /
+    profile: core
+    roleGuard: authenticated
+    summary: Discovery landing page presenting up to three curated horizontal rows.
+    reads: [listReadingProgress, listReadingList, listBooks, getBook, getBookCover]
+    sections:
+      - id: continue_reading
+        title: Continue Reading
+        profile: core
+        summary: >
+          Books currently being read, ordered by most recent reading progress
+          (limit 20). Displays a progress bar (0–100%) on each book card.
+        reads: [listReadingProgress, getBook]
+        filter: ReadingProgress.status === "reading"
+        hideWhenEmpty: true
+      - id: reading_list
+        title: Reading List
+        profile: standard
+        summary: >
+          User's personal reading list sorted newest-first by added_at. Falls
+          back to getBook if an item omits the embedded book object.
+        reads: [listReadingList, getBook]
+        hideWhenEmpty: true
+      - id: recently_added
+        title: Recently Added
+        profile: core
+        summary: >
+          Most recently added catalog books (limit 20), sorted newest-first by
+          Book.created_at.
+        reads: [listBooks]
+        hideWhenEmpty: false
+        emptyMessage: "No books have been added yet."
+        emptyAction: Link to Upload view.
+    rules:
+      - Each book card shows cover (or title/author fallback), primary file format badge, Read checkmark badge if finished, title, and authors (or "Unknown author").
+      - Selecting any book card navigates to book_detail.
+      - Each section independently renders loading skeletons and an error banner with Retry.
+
+  library:
+    title: Library
+    webPath: /library
+    profile: core
+    roleGuard: authenticated
+    summary: Paginated grid of all books in the catalog with total count badge.
+    reads: [listBooks, listReadingProgress, getBookCover]
+    states:
+      loading: Skeleton cover cards.
+      error: Error banner with Retry button.
+      empty: Empty message ("No books in your library yet.") with Upload CTA.
+      populated: Book card grid with total count badge and "Load more (N of total)" button while offset + loaded < total.
+    rules:
+      - Default page size is 48 books per page using offset pagination.
+      - Displays Read checkmark badge on books with status === "finished".
+
+  categories:
+    title: Categories
+    webPath: /categories
+    profile: standard
+    roleGuard: authenticated
+    summary: Overview of the current user's personal shelves (presented as Categories).
+    reads: [listShelves]
+    states:
+      loading: Skeleton category cards.
+      error: Error banner with Retry button.
+      empty: Prompt explaining how to create a category from a book's detail page, with Browse Library CTA.
+      populated: Card grid showing category name, book_count badge, optional description, and link to category_detail.
+
+  category_detail:
+    title: Category Detail
+    webPath: /categories/$categoryId
+    profile: standard
+    roleGuard: authenticated
+    summary: Displays a single category's metadata and the books assigned to it.
+    params: [categoryId]
+    reads: [getShelf, listReadingProgress, getBookCover]
+    states:
+      loading: Skeleton header and cover grid.
+      error: Back link to Categories and error banner with Retry button.
+      empty: Empty state ("No books in this category yet.").
+      populated: Category name, book count badge, optional description, and BookCard grid with Read badges.
+
+  book_detail:
+    title: Book Detail
+    webPath: /books/$bookId
+    profile: core
+    roleGuard: authenticated
+    summary: >
+      Full metadata view for a single book with reading actions, reading list
+      and category management, file downloads, highlighted quotes, and curation
+      modals.
+    params: [bookId]
+    reads:
+      - getBook
+      - getBookCover
+      - getReadingProgress
+      - listAnnotations
+      - listReadingList
+      - listShelves
+      - listBookShelves
+      - suggestBookMetadata
+    writes:
+      - upsertReadingProgress
+      - addToReadingList
+      - removeFromReadingList
+      - createShelf
+      - addBookToShelf
+      - removeBookFromShelf
+      - updateBook
+      - setBookCover
+      - importPDFHighlights
+      - deleteAllAnnotations
+      - deleteBook
+    sections:
+      - id: header_and_cover
+        title: Cover & Identity
+        profile: core
+        summary: >
+          Large cover image (cache-busted with Book.updated_at), series name +
+          index, title, subtitle, authors, and reading status pill ("Read ·
+          Finished <date>" or "Reading · <pct>%").
+      - id: primary_actions
+        title: Primary Actions
+        profile: core
+        summary: >
+          Read / Continue Reading button, Reading List toggle, Categories
+          dropdown picker, and Download primary file button.
+      - id: metadata_and_files
+        title: Description, Metadata, Tags & Files
+        profile: core
+        summary: >
+          Description, metadata grid (Publisher, Published, Language, Pages,
+          ISBN-13, ISBN-10, Added date), tag pills, and attached files list
+          with format, original filename, formatted size, and per-file download.
+      - id: highlighted_quotes
+        title: Highlighted Quotes
+        profile: standard
+        summary: >
+          Lists annotations with non-empty quotes sorted by page ascending then
+          created_at ascending. Displays page/range badge, color accent bar,
+          optional "PDF highlight" source badge, optional "New" badge after
+          import, quote text, and note. Includes "Import PDF highlights" button
+          when the book has a PDF file.
+        reads: [listAnnotations]
+        writes: [importPDFHighlights]
+    actions:
+      - id: open_reader
+        label: Read / Continue Reading
+        profile: core
+        summary: Navigate to reader view; label is "Continue Reading" when status === "reading", otherwise "Read".
+      - id: toggle_reading_list
+        label: Add to reading list / In reading list
+        profile: standard
+        summary: Toggle membership in the user's personal reading list.
+        operations: [addToReadingList, removeFromReadingList]
+      - id: manage_categories
+        label: Categories
+        profile: standard
+        summary: Open dropdown to toggle shelf membership or create a new category and assign the book immediately.
+        operations: [listShelves, listBookShelves, createShelf, addBookToShelf, removeBookFromShelf]
+      - id: download_file
+        label: Download
+        profile: core
+        summary: Download primary or any attached book file with download=true.
+        operations: [downloadBookFile]
+      - id: mark_as_read
+        label: Mark as read
+        profile: core
+        summary: Set reading status to finished (progress = 1). Disabled if already finished.
+        operations: [upsertReadingProgress]
+      - id: mark_as_unread
+        label: Mark as unread
+        profile: core
+        summary: Reset reading status to unread (progress = 0, location = "", page = null). Disabled if already unread.
+        operations: [upsertReadingProgress]
+      - id: edit_metadata
+        label: Edit metadata
+        profile: curator
+        summary: Open Edit Metadata modal to update bibliographic fields.
+        operations: [updateBook, setBookCover]
+      - id: edit_from_suggestions
+        label: Edit from suggestions
+        profile: curator
+        summary: Open Metadata Suggestions modal to query external providers (Open Library, Google Books).
+        operations: [suggestBookMetadata, updateBook, setBookCover]
+      - id: pick_cover_page
+        label: Set cover from page
+        profile: curator
+        condition: Book has at least one PDF file.
+        summary: Open lazy-loaded PDF page picker modal to render a page as the book cover.
+        operations: [downloadBookFile, setBookCover]
+      - id: clear_all_highlights
+        label: Clear all highlights
+        profile: standard
+        condition: Highlight count > 0.
+        requiresConfirmation: true
+        summary: Delete all user annotations for this book and strip embedded highlights from PDF files.
+        operations: [deleteAllAnnotations]
+      - id: delete_book
+        label: Delete book
+        profile: admin
+        condition: currentUser.role === "admin".
+        requiresConfirmation: true
+        summary: Permanently delete the book from the catalog and redirect to Library.
+        operations: [deleteBook]
+    states:
+      loading: Skeleton cover and metadata layout.
+      error: Back link to Library and error banner with Retry button.
+
+  reader:
+    title: Reader
+    webPath: /books/$bookId/read
+    profile: core
+    roleGuard: authenticated
+    isolatedBundle: true
+    summary: >
+      Focused EPUB and PDF reading surface with debounced progress sync, format
+      file switcher, and text highlighting.
+    params: [bookId]
+    reads: [getBook, getReadingProgress, listAnnotations, downloadBookFile]
+    writes: [upsertReadingProgress, createAnnotation]
+    sections:
+      - id: reader_header
+        title: Reader Header
+        profile: core
+        summary: >
+          Back link to book_detail, book title, highlight color picker +
+          Highlight action button (standard profile), file format switcher when
+          book.files.length > 1, and progress sync indicator.
+      - id: epub_surface
+        title: EPUB Reader
+        profile: core
+        summary: >
+          Paginated EPUB renderer with Table of Contents drawer, font size
+          controls (75%–180%, step 10%, default 105%), light/dark theme sync,
+          percentage progress readout, Prev/Next buttons + ArrowLeft/ArrowRight
+          navigation, and CFI highlight rendering/creation.
+      - id: pdf_surface
+        title: PDF Reader
+        profile: core
+        summary: >
+          Canvas + selectable text-layer PDF renderer with zoom controls
+          (60%–250%, step 15%, default 125%), Single vs Continuous scroll mode
+          (persisted locally, default single), Prev/Next + direct page jump
+          input + ArrowLeft/ArrowRight navigation, and normalized-rect
+          highlight overlays/creation.
+    states:
+      loading: Centered loading state while book and saved progress load.
+      error: Back link to book_detail and error banner.
+      no_files: Empty state ("This book does not have any readable files attached.").
+      unsupported_format: Fallback message if active file is neither EPUB nor PDF.
+    rules:
+      - Default file selection prefers EPUB, then PDF, then first file in book.files.
+      - Reader dependencies (epub/pdf rendering engines) should be lazy-loaded/isolated from catalog views.
+
+  upload:
+    title: Upload Books
+    webPath: /upload
+    profile: curator
+    roleGuard: authenticated
+    summary: >
+      Multi-file EPUB/PDF upload interface backed by a persistent client-side
+      queue with duplicate conflict review and embedded PDF highlight prompts.
+    writes: [uploadBook]
+    actions:
+      - id: enqueue_files
+        label: Choose files / Drag & drop
+        profile: curator
+        summary: Accept multiple .epub and .pdf files into the sequential upload queue.
+        operations: [uploadBook]
+      - id: resolve_conflict_skip
+        label: Skip / Skip all duplicates
+        profile: curator
+        summary: Mark a 409 potential_duplicate item (or all conflicts) as skipped without uploading.
+      - id: resolve_conflict_force
+        label: Upload anyway / Upload all anyway
+        profile: curator
+        summary: Re-enqueue a 409 conflict item (or all conflicts) with force=true.
+        operations: [uploadBook]
+      - id: resolve_highlight_prompt
+        label: Keep highlights / Remove highlights
+        profile: curator
+        summary: Re-submit uploaded PDF with highlights=preserve or highlights=reset when embedded_highlight_count > 0.
+        operations: [uploadBook]
+      - id: retry_upload
+        label: Retry
+        profile: curator
+        summary: Re-enqueue a failed upload item.
+        operations: [uploadBook]
+      - id: clear_finished
+        label: Clear finished
+        profile: curator
+        summary: Remove done, error, and skipped items from the visible queue.
+    rules:
+      - Upload queue state persists across navigation within the session and resets on logout.
+      - Bulk conflict actions ("Skip all duplicates", "Upload all anyway") appear when 2 or more items are in conflict.
+
+  users:
+    title: Users
+    webPath: /users
+    profile: admin
+    roleGuard: admin
+    summary: Administrator screen for viewing, creating, editing, and deleting user accounts.
+    reads: [listUsers, getCurrentUser]
+    writes: [createUser, updateUser, deleteUser]
+    actions:
+      - id: create_user
+        label: New user
+        profile: admin
+        summary: Create a new user with username, role (user/admin), password, and confirmation.
+        operations: [createUser]
+      - id: edit_user
+        label: Edit
+        profile: admin
+        summary: Update a user's role and/or reset their password.
+        operations: [updateUser]
+      - id: delete_user
+        label: Delete
+        profile: admin
+        requiresConfirmation: true
+        condition: Target user is not the currently signed-in admin.
+        summary: Delete a user account and all associated sessions, progress, shelves, and annotations.
+        operations: [deleteUser]
+    states:
+      unauthorized: Show "Admin access required" message for non-admin users.
+      loading: Skeleton list rows.
+      error: Error banner with Retry button.
+      populated: Table showing username (with "you" badge for self), role badge, created date, and Edit/Delete actions.
+
+flows:
+  auth_bootstrap:
+    profile: core
+    summary: Determine whether the server needs initial admin setup, has an active session, or requires login.
+    operations: [getAuthStatus, getCurrentUser, setupAdmin, login]
+    states:
+      - checking-server
+      - server-error
+      - setup
+      - checking-session
+      - session-error
+      - login
+      - authenticated
+    validation:
+      - Username (trimmed) is required.
+      - Password is required.
+      - In setup mode, password must match confirmPassword.
+    transitions:
+      - on: getAuthStatus_error
+        to: server-error
+        behavior: Show retryable server error screen.
+      - on: getAuthStatus_needs_setup_true
+        to: setup
+        behavior: Present initial administrator registration form.
+      - on: setupAdmin_409_conflict
+        to: checking-server
+        behavior: Invalidate getAuthStatus (another client completed setup) and transition to login.
+      - on: getAuthStatus_needs_setup_false
+        to: checking-session
+        behavior: Call getCurrentUser to verify active session.
+      - on: getCurrentUser_401
+        to: login
+        behavior: Treat 401 as unauthenticated (not an error) and display login form.
+      - on: getCurrentUser_error
+        to: session-error
+        behavior: Show retryable session verification error screen.
+      - on: login_or_setup_or_session_success
+        to: authenticated
+        behavior: Cache current user and enter the authenticated shell.
+
+  reading_session:
+    profile: core
+    summary: Open a book file, restore prior reading position, and continuously sync progress.
+    operations: [getBook, getReadingProgress, listAnnotations, downloadBookFile, upsertReadingProgress]
+    steps:
+      - Fetch book metadata, saved reading progress (404 treated as null/unread), and annotations.
+      - Select active file (prefer EPUB, then PDF, then first attached file).
+      - Stream or fetch book bytes via downloadBookFile.
+      - Restore saved CFI (EPUB) or 1-based page number (PDF).
+      - On page turn / relocation, debounce upsertReadingProgress by 1200ms.
+      - On reader exit/unmount, flush any pending debounced progress immediately.
+      - Invalidate recent reading progress lists after sync so Home ("Continue Reading") and Read badges update.
+
+  highlight_text:
+    profile: standard
+    summary: Create a synchronized text highlight inside the EPUB or PDF reader.
+    operations: [createAnnotation]
+    steps:
+      - User selects non-empty text inside the EPUB or PDF viewport.
+      - For EPUB, capture CFI range as location and normalized whitespace text as quote.
+      - For PDF, compute intersecting bounding rects per page normalized to [0, 1] page coordinates, set page to startPage, location to "N" or "N-M", and position.rects to startPage rects.
+      - User picks a highlight color from the 5-color palette (default yellow) and activates Highlight.
+      - Submit createAnnotation; on success, clear text selection, append annotation to cache, and render highlight overlay.
+
+  manage_book_categories:
+    profile: standard
+    summary: Assign/unassign a book to user shelves (Categories) or create a new category inline.
+    operations: [listShelves, listBookShelves, createShelf, addBookToShelf, removeBookFromShelf]
+    steps:
+      - Open Categories menu on Book Detail showing all user shelves and current assignment checkmarks.
+      - Toggling an assigned shelf calls removeBookFromShelf; toggling an unassigned shelf calls addBookToShelf.
+      - Creating a new category trims and validates non-empty name, calls createShelf, then immediately calls addBookToShelf.
+      - Invalidate shelves list, book shelves, and affected shelf detail caches.
+
+  edit_book_metadata:
+    profile: curator
+    summary: Edit bibliographic metadata for a book, optionally pre-filled from an external provider suggestion.
+    operations: [updateBook, setBookCover]
+    validation:
+      - Trimmed title is required.
+      - Empty optional text fields serialize as null; sort_title falls back to trimmed title.
+      - Authors and tags are parsed as trimmed, non-empty comma-separated lists.
+    steps:
+      - Submit updateBook with edited fields.
+      - If pre-filled from a suggestion with cover_url and applyCover is checked, call setBookCover with { cover_url }.
+      - Update book cache and close modal only after server confirmation.
+
+  apply_metadata_suggestion:
+    profile: curator
+    summary: Inspect external metadata matches without modifying the book, then apply directly or review in editor.
+    operations: [suggestBookMetadata, updateBook, setBookCover]
+    steps:
+      - Call suggestBookMetadata (read-only; server never auto-applies).
+      - Display any provider warnings alongside results from Open Library and Google Books.
+      - User chooses either "Apply" (calls updateBook and optionally setBookCover if cover checkbox is enabled) or "Review in editor" (opens edit_book_metadata pre-filled with the suggestion).
+
+  pick_pdf_cover_page:
+    profile: curator
+    summary: Render a chosen page of a book's PDF file and upload it as the book's cover image.
+    operations: [downloadBookFile, setBookCover]
+    steps:
+      - Load the book's PDF file via downloadBookFile.
+      - Allow stepping through pages (Prev/Next buttons and ArrowLeft/ArrowRight keys) with live page preview.
+      - On confirmation, render the selected page to JPEG (900px width, 0.92 quality) and upload via multipart setBookCover.
+      - Update book cache so Book.updated_at busts cover image caches.
+
+  import_pdf_highlights:
+    profile: curator
+    summary: Scan a book's PDF file for embedded highlights and import any new ones for the current user.
+    operations: [importPDFHighlights]
+    steps:
+      - Invoke importPDFHighlights from the Highlighted Quotes section on Book Detail.
+      - Replace book annotations cache with result.items.
+      - Diff against previous annotations by ID and normalized (page, quote) content key to mark newly imported items with a "New" badge and display a summary message.
+
+  upload_ingest_queue:
+    profile: curator
+    summary: Sequentially upload selected EPUB/PDF files, handling exact duplicates, metadata duplicate conflicts, and embedded PDF highlights.
+    operations: [uploadBook]
+    states: [queued, uploading, conflict, skipped, done, error]
+    validation:
+      - Accept files matching .epub/.pdf extensions or application/epub+zip / application/pdf MIME types.
+    transitions:
+      - on: http_201_ingested
+        to: done
+        behavior: Mark as "Added", update book & library caches, and offer "View book" and "Read" links.
+      - on: http_200_duplicate_sha256
+        to: done
+        behavior: Mark as "Already in library" (IngestResult.duplicate === true) and link to existing book.
+      - on: http_409_potential_duplicate
+        to: conflict
+        behavior: >
+          Display extracted file metadata and matching library books with match
+          reason (isbn_13, isbn_10, title_author, title) and optional external
+          suggestion. Allow Skip or Upload anyway (re-enqueue with force=true).
+      - on: embedded_highlight_count_gt_0
+        behavior: >
+          Queue a modal prompt asking uploader to "Keep highlights"
+          (re-submit uploadBook with highlights=preserve) or "Remove highlights"
+          (re-submit uploadBook with highlights=reset).
+        operations: [uploadBook]
+      - on: http_or_network_error
+        to: error
+        behavior: Display error message with Retry action.
+    invariants:
+      - Files are uploaded one at a time in FIFO order.
+      - Queue survives in-app navigation and is cleared on logout.
+
+  manage_users:
+    profile: admin
+    summary: Admin CRUD lifecycle for user accounts.
+    operations: [listUsers, createUser, updateUser, deleteUser]
+    validation:
+      - Create user requires non-empty username, non-empty password, and matching confirmPassword.
+      - Edit user only sends changed role and/or non-empty password (with matching confirmPassword); closes without request if unchanged.
+      - Admins cannot delete their own account.
+
+platformNotes:
+  android:
+    summary: Native Android client (phone & tablet).
+    authTransport: >
+      Use persistent cookie jar with login/setupAdmin or Bearer personal API
+      tokens. Always run getAuthStatus on initial server connection.
+    guidelines:
+      - Implement core + standard profiles first (Home, Library, Categories, Book Detail, EPUB/PDF Reader, Highlights, Reading List).
+      - Cache downloaded book files locally keyed by BookFile.id + sha256, leveraging downloadBookFile Range and ETag headers for resumable downloads.
+      - Queue reading progress updates locally when offline and flush via upsertReadingProgress when connectivity returns (debouncing while reading).
+      - Support system share-sheet / "Open with Bookkeeper" as an entry point to upload_ingest_queue if implementing the curator profile.
+      - Render highlight picker and quote accents using interop.reader.highlights.pickerPalette / namedDisplayColors so highlights match web.
+
+  kindle:
+    summary: Jailbroken Kindle / e-ink client (e.g. KUAL/KOReader plugin or standalone framebuffer/GTK/Qt app).
+    authTransport: >
+      Prefer Bearer token or Basic Auth (or stored session cookie) configured
+      once in settings to minimize on-screen keyboard entry on e-ink.
+    guidelines:
+      - Target the core profile first (Auth, Home "Continue Reading" + "Recently Added", Library, Book Detail, EPUB/PDF reading, Progress sync); Categories and Reading List (standard) are great secondary additions, while curator/admin modals are typically omitted on-device.
+      - Favor discrete pagination (Prev/Next page buttons) over infinite scroll or horizontal carousels to minimize e-ink ghosting and full-screen refreshes.
+      - Avoid animations, hover-only controls, and pulsing skeletons; use crisp high-contrast borders and static loading labels.
+      - Map physical page-turn buttons (if present) and left/right tap zones to EPUB/PDF prev/next navigation.
+      - Default PDF rendering to single-page mode (matching interop.preferences.pdfViewMode default) and keep memory usage bounded by rendering only the active page.
+      - Store downloaded books locally on the Kindle filesystem (keyed by BookFile.id / sha256) so reading works completely offline, syncing upsertReadingProgress on chapter/page milestones and when Wi-Fi reconnects.
+      - On grayscale e-ink screens, render highlights using light gray shading or underlines while still preserving the semantic color name (e.g. "yellow") when syncing annotations to the server.
